@@ -1,0 +1,61 @@
+# ==========================================
+# 1. PYTHON & FASTAPI (Backend)
+# ==========================================
+# Environnements virtuels (qu'il soit à la racine ou dans backend/)
+.venv/
+venv/
+env/
+
+# Cache Python et fichiers compilés
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Fichier d'état local
+donnee.json
+state.json
+
+# ==========================================
+# 2. REACT, VITE & NODE (Frontend)
+# ==========================================
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==========================================
+# 3. IA, YOLO & FICHIERS UTILISATEURS
+# ==========================================
+# Poids des modèles PyTorch / YOLO (fichiers binaires très lourds)
+*.pt
+*.pth
+*.onnx
+
+# Dossiers de stockage d'images et d'entraînement Ultralytics
+backend/uploads/
+backend/results/
+backend/models/
+backend/datasets/
+runs/
+
+# ==========================================
+# 4. ENVIRONNEMENT, IDE & OS
+# ==========================================
+# Variables d'environnement (clés API, secrets...)
+.env
+.env.*
+!.env.example
+
+# Éditeurs et OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
