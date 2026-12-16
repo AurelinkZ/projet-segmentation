@@ -10,6 +10,7 @@ Routes:
 Run it from the backend folder:
   uvicorn main:app --reload
 """
+
 import base64
 import time
 import uuid
@@ -24,7 +25,7 @@ from fastapi.responses import StreamingResponse
 from ultralytics import YOLO
 
 BASE_DIR = Path(__file__).parent
-MODELS_DIR = BASE_DIR / "models"    # put your fine-tuned .pt files here
+MODELS_DIR = BASE_DIR / "models"  # put your fine-tuned .pt files here
 UPLOADS_DIR = BASE_DIR / "uploads"  # uploaded videos are saved here
 MODELS_DIR.mkdir(exist_ok=True)
 UPLOADS_DIR.mkdir(exist_ok=True)
@@ -32,6 +33,7 @@ UPLOADS_DIR.mkdir(exist_ok=True)
 # Official pre-trained segmentation models (trained on COCO, 80 classes).
 # Ultralytics downloads them automatically the first time we use them.
 PRETRAINED = ["yolo11n-seg.pt", "yolo11s-seg.pt"]
+CONF_TRESHOLD = 0.5  # Below 0.6 confidence, we ignore the detection (to reduce noise)
 
 app = FastAPI()
 
@@ -72,7 +74,9 @@ async def predict(file: UploadFile = File(...), model: str = Form(PRETRAINED[0])
         raise HTTPException(400, "This file is not a valid image")
 
     start = time.perf_counter()
-    result = get_model(model)(image)[0]  # one image in -> one result out
+    result = get_model(model)(image, conf=CONF_TRESHOLD)[
+        0
+    ]  # one image in -> one result out
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     # result.plot() draws masks, boxes and labels on a copy of the image.
@@ -124,10 +128,12 @@ def stream_video(video_id: str, model: str = PRETRAINED[0]):
                 ok, frame = cap.read()
                 if not ok:
                     break
-                annotated = yolo(frame, verbose=False)[0].plot()
+                annotated = yolo(frame, verbose=False, conf=CONF_TRESHOLD)[0].plot()
                 _, jpg = cv2.imencode(".jpg", annotated)
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg.tobytes() + b"\r\n"
         finally:
             cap.release()
 
-    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+    return StreamingResponse(
+        frames(), media_type="multipart/x-mixed-replace; boundary=frame"
+    )
