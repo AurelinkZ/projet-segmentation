@@ -41,9 +41,18 @@ pnpm-debug.log*
 # Dossiers de stockage d'images et d'entraînement Ultralytics
 backend/uploads/
 backend/results/
-backend/models/
+backend/models/*
 backend/datasets/
 runs/
+
+# Dataset Zelda (exporté de Roboflow, re-téléchargeable)
+zelda_oot_dataset/
+zelda_oot_dataset_seg_yolov11.zip
+
+# Exception :
+!backend/models/zeldaoot-seg.pt
+!backend/models/zelda-seg/
+!backend/models/zelda-seg/**
 
 # ==========================================
 # 4. ENVIRONNEMENT, IDE & OS

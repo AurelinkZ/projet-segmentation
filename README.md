@@ -7,15 +7,19 @@ The project uses **transfer learning**: we start from a YOLO11 segmentation mode
 
 ## Results
 
-**Fine-tuned model** (`carparts-seg.pt`): it finds each part of the car (wheels, doors, bumper, lights, windshield…), with a stats table per class.
+**Fine-tuned model** (`carparts-seg.pt`): it finds each part of the car (wheels, doors, bumper, lights, windshield), with a stats table per class:
 
 ![Car parts segmentation](result_segmentation/result_car_part_supra.png)
 
-**Pre-trained COCO model** (`yolo11n-seg.pt`): segmentation of a dog on an image…
+**Fine-tuned model on Zelda** (`zeldaoot-seg.pt`): trained on frames of *Ocarina of Time* gameplay that I annotated myself on Roboflow ([dataset](https://universe.roboflow.com/aurelien-1obgh/zelda-oot-remake-segmentation/dataset/1), 6 classes: `Fairy`, `Heart`, `Link Adult`, `Link Young`, `Map`, `Shield`, 158 images). It starts from `yolo11s-seg.pt` and was trained for 80 epochs (mask mAP50 = 0.56). It finds Link, his shield, the fairy and the HUD elements (hearts, map):
+
+![Zelda segmentation](result_segmentation/zelda_seg_result.png)
+
+**Pre-trained COCO model** (`yolo11n-seg.pt`): segmentation of a dog on an image:
 
 ![Dog segmentation](result_segmentation/dog_segmentation.png)
 
-…and on a video, streamed frame by frame.
+And on a video, streamed frame by frame:
 
 ![Dog video segmentation](result_segmentation/dog_video_segmentation.gif)
 
