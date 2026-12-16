@@ -1,105 +1,134 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 
-interface HelloResponse {
-  message: string
-  date: string
-}
-
-interface StateData {
+// What the backend sends back for an image.
+interface Stat {
+  class: string
   count: number
-  message: string
+  confidence: number
+}
+interface PredictResult {
+  image: string // base64 JPEG, ready to put in <img src>
+  stats: Stat[]
+  time_ms: number
 }
 
 function App() {
-  const [data, setData] = useState<HelloResponse | null>(null)
+  const [models, setModels] = useState<string[]>([])
+  const [model, setModel] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [result, setResult] = useState<PredictResult | null>(null)
+  const [streamUrl, setStreamUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [serverState, setServerState] = useState<StateData | null>(null)
-  const [inputText, setInputText] = useState<string>("")
 
+  // On page load, ask the backend which models are available.
   useEffect(() => {
-    const fetchInitialState = async () => {
-      const response = await axios.get<StateData>('/api/state')
-      setServerState(response.data)
-      setInputText(response.data.message)
-    }
-    fetchInitialState()
+    axios
+      .get<string[]>('/api/models')
+      .then((res) => {
+        setModels(res.data)
+        setModel(res.data[0])
+      })
+      .catch(() => setError('Impossible de contacter le backend'))
   }, [])
 
-  const handleUpdateMessage = async () => {
-    try {
-      setError(null)
-      const response = await axios.post<StateData>('/api/state/message', inputText, {
-        headers: {
-          'Content-Type': 'text/plain',
-        },
-      })
-      setServerState(response.data)
-    } catch (error) {
-      console.error(error)
-      setError("Impossible de mettre à jour le message")
-    }
-  }
+  const run = async () => {
+    if (!file) return
+    setError(null)
+    setResult(null)
+    setStreamUrl(null)
+    setLoading(true)
 
-  const fetchHelloWorld = async () => {
+    const form = new FormData()
+    form.append('file', file)
+
     try {
-      setError(null)
-      const response = await axios.get<HelloResponse>('/api/hello_world')
-      setData(response.data)
-    } catch (err) {
-      console.error(err)
-      setError("Impossible de contacter le serveur FastAPI")
+      if (file.type.startsWith('video/')) {
+        // Videos: upload once, then the <img> below reads the segmented stream.
+        const res = await axios.post<{ id: string }>('/api/video', form)
+        setStreamUrl(`/api/video/${res.data.id}/stream?model=${encodeURIComponent(model)}`)
+      } else {
+        // Images: one request, we get the result image + stats back.
+        form.append('model', model)
+        const res = await axios.post<PredictResult>('/api/predict', form)
+        setResult(res.data)
+      }
+    } catch {
+      setError('Erreur pendant la segmentation')
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-6">
-      <h1 className="text-3xl font-bold mb-6 text-indigo-400">
-        YOLO Segmentation App
-      </h1>
+    <div className="min-h-screen bg-white text-black flex flex-col items-center p-8 gap-6">
+      <h1 className="text-2xl">Segmentation YOLO</h1>
 
-      <button
-        onClick={fetchHelloWorld}
-        className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-lg font-medium transition cursor-pointer"
-      >
-        Tester la connexion Backend
-      </button>
+      {/* Controls: model choice, file picker, run button */}
+      <div className="flex flex-wrap gap-3 items-center justify-center">
+        <select
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          className="p-1 border border-black"
+        >
+          {models.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
 
-      {/* Affichage conditionnel de l'erreur */}
-      {error && <p className="mt-4 text-red-400">{error}</p>}
+        <input
+          type="file"
+          accept="image/*,video/*"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          className="file:mr-3 file:px-3 file:py-1 file:border file:border-black file:bg-white"
+        />
 
-      {/* Affichage conditionnel du résultat JSON */}
-      {data && (
-        <div className="mt-6 p-4 bg-slate-800 border border-slate-700 rounded-lg text-center">
-          <p className="text-lg font-semibold">{data.message}</p>
-          <p className="text-sm text-slate-400 mt-1">Reçu à : {data.date}</p>
+        <button
+          onClick={run}
+          disabled={!file || loading}
+          className="px-3 py-1 border border-black disabled:opacity-40 cursor-pointer"
+        >
+          {loading ? 'En cours...' : 'Segmenter'}
+        </button>
+      </div>
+
+      {error && <p className="text-red-600">{error}</p>}
+
+      {/* Video result: the browser keeps replacing this image with new frames */}
+      {streamUrl && <img src={streamUrl} className="max-w-4xl w-full" />}
+
+      {/* Image result: annotated picture + small stats table */}
+      {result && (
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          <img src={result.image} className="max-w-3xl w-full" />
+          <div className="min-w-64">
+            <p className="text-sm mb-3">Inférence : {result.time_ms} ms</p>
+            {result.stats.length === 0 ? (
+              <p>Aucun objet détecté</p>
+            ) : (
+              <table className="w-full text-left">
+                <thead className="text-sm">
+                  <tr>
+                    <th>Classe</th>
+                    <th>Nb</th>
+                    <th>Conf.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.stats.map((s) => (
+                    <tr key={s.class}>
+                      <td>{s.class}</td>
+                      <td>{s.count}</td>
+                      <td>{Math.round(s.confidence * 100)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
-
-      <div className="mt-8 w-full max-w-md">
-        <h2 className="text-2xl font-semibold mb-4 text-indigo-400">État du serveur</h2>
-        {serverState ? (
-          <div className="p-4 bg-slate-800 border border-slate-700 rounded-lg">
-            <p className="mb-2">Nombre de messages : {serverState.count}</p>
-            <p className="mb-4">Message actuel : {serverState.message}</p>
-
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              className="w-full p-2 mb-4 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              onClick={handleUpdateMessage}
-              className="w-full px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-lg font-medium transition cursor-pointer"
-            >
-              Mettre à jour le message
-            </button>
-          </div>
-        ) : (
-          <p>Chargement de l'état du serveur...</p>
-        )}
-      </div>
     </div>
   )
 }
